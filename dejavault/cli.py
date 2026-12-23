@@ -8,6 +8,7 @@ import platform
 import sys
 
 from . import __version__
+from .export import export_report
 from .analyzers import run_apple_notes_analysis, run_universal_sqlite_analysis
 from .safe_copy import IOS_BACKUP_NOTES_HASH, MACOS_NOTES_DEFAULT, SafeDatabaseCopy
 
@@ -58,6 +59,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Do not delete the temporary sandboxed database copy on exit.",
     )
+    parser.add_argument(
+        "--export",
+        metavar="FILE",
+        help="Also write the findings to FILE as JSON (.json) or Markdown (.md).",
+        default=None,
+    )
     return parser
 
 
@@ -80,6 +87,9 @@ def main() -> None:
         print(f"      dejavault --db /path/to/ios_backup/{IOS_BACKUP_NOTES_HASH}")
         sys.exit(1)
 
+    if args.export and not args.export.lower().endswith((".json", ".md")):
+        parser.error("--export path must end in .json or .md")
+
     clue = args.clue.strip()
     if not clue and sys.stdin.isatty():
         try:
@@ -97,9 +107,13 @@ def main() -> None:
         }
 
         if "ZICCLOUDSYNCINGOBJECT" in tables and not args.universal:
-            run_apple_notes_analysis(cur, window_days=args.window, user_clue=clue)
+            report = run_apple_notes_analysis(cur, window_days=args.window, user_clue=clue)
         else:
-            run_universal_sqlite_analysis(cur, user_clue=clue)
+            report = run_universal_sqlite_analysis(cur, user_clue=clue)
+
+    if args.export:
+        export_report(report, args.export)
+        print(f"\n[+] Report written to {args.export}")
 
     if not args.keep_temp:
         print("\n[+] Sandbox cleanup complete: temporary working copy securely removed.\n")
