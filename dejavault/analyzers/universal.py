@@ -6,7 +6,7 @@ Cross-platform heuristic SQLite scanner that works on ANY application's SQLite d
 
 import re
 import sqlite3
-from typing import List, Set, Tuple
+from typing import Any, Dict, List, Set, Tuple
 
 TEXT_COLUMN_KEYWORDS = (
     "hint",
@@ -26,8 +26,11 @@ TEXT_COLUMN_KEYWORDS = (
 
 def run_universal_sqlite_analysis(
     cur: sqlite3.Cursor, user_clue: str = "", row_limit: int = 500
-) -> None:
-    """Scans all tables in an arbitrary SQLite database for hints, proper nouns, and clue matches."""
+) -> Dict[str, Any]:
+    """Scans all tables in an arbitrary SQLite database for hints, proper nouns, and clue matches.
+
+    Prints the report and returns the findings as a dictionary (used by ``--export``).
+    """
     print("\n" + "=" * 78)
     print(" 🌍 UNIVERSAL SQLITE HEURISTIC SCANNER (CROSS-PLATFORM APP MODE)")
     print("=" * 78)
@@ -100,3 +103,17 @@ def run_universal_sqlite_analysis(
         print(f"  • 4-8 Digit Numbers / Dates : {', '.join(sorted(list(numbers_spotted))[:30])}")
     if not proper_nouns and not numbers_spotted:
         print("  [-] No plaintext proper nouns or 4-8 digit numbers found in candidate columns.")
+
+    return {
+        "mode": "universal",
+        "tables_scanned": len(tables),
+        "clue": user_clue,
+        "hint_columns": [
+            {"table": a, "column": b, "value": c} for a, b, c in hint_columns_found
+        ],
+        "clue_matches": [
+            {"table": a, "column": b, "snippet": c} for a, b, c in clue_matches
+        ],
+        "names": sorted(proper_nouns),
+        "numbers": sorted(numbers_spotted),
+    }
